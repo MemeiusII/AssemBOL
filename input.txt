@@ -1,2 +1,2 @@
-hello world
-test fart
+LDA #01
+STA $D800
