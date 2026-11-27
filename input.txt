@@ -1,3 +1,4 @@
-LDA #01
-STA $D800
+; --- My first program! ---
+LDA #$01
+STA $D020
 RTS
