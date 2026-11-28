@@ -1,4 +1,4 @@
 ; --- My first program! ---
-LDA #$01
+LDA #02
 STA $D020
 RTS

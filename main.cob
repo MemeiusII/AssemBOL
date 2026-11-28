@@ -1,6 +1,4 @@
-      * TODO: If Operand1 is 4 numbers long, we need to split it
-      * into 2 and 2 and place the first half in Operand1 and the 
-      * second half in Operand2.
+      * TODO: Convert hex to bin with FUNCTION HEX-TO-CHAR()
        IDENTIFICATION DIVISION.
        PROGRAM-ID. AssemBOL.
        AUTHOR. Ethan Bilbrey.
@@ -12,18 +10,14 @@
                ORGANIZATION IS LINE SEQUENTIAL
                FILE STATUS IS InputFileStatus.
            SELECT OutputFile ASSIGN TO OutputFileName
-               ORGANIZATION IS LINE SEQUENTIAL
+               ORGANIZATION IS SEQUENTIAL
                FILE STATUS IS OutputFileStatus.
        DATA DIVISION.
        FILE SECTION.
        FD  InputFile.
        01  InputLine            PIC X(256).
        FD  OutputFile.
-      * Converted tokenized line to hex
-       01  HexOperation.
-           05  Bytes1           PIC XX.
-           05  Bytes2           PIC XX.
-           05  Bytes3           PIC XX.
+       01  OutputByte           PIC X.
        WORKING-STORAGE SECTION.
       * --- Input File ----
        01  InputFileName        PIC X(100).
@@ -36,6 +30,11 @@
            88  Eof                       VALUE 'Y'.
        01  IsImmediate          PIC 9 VALUE ZERO.
        01  IsZeroPage           PIC 9 VALUE ZERO.
+      * Dumb fucking hack, fix some time
+      * ... maybe good voodoo
+       01  WriteFlags.
+           05  WriteByte2       PIC 9 VALUE ZERO.
+           05  WriteByte3       PIC 9 VALUE ZERO.
        01  IsComment            PIC 9 VALUE ZERO.
        01  LinePointer          PIC 9(4).
        01  LineLength           PIC 9(3).
@@ -49,6 +48,15 @@
            05  Operand1         PIC X(9).
            05  Operand2         PIC X(9).
        01  OperandPrefix        PIC X VALUE SPACE.
+      * Converted tokenized line to hex
+       01  HexBytes.
+           05  HexBytes1        PIC XX.
+           05  HexBytes2        PIC XX.
+           05  HexBytes3        PIC XX.
+       01  BinBytes.
+           05  BinBytes1        PIC X.
+           05  BinBytes2        PIC X.
+           05  BinBytes3        PIC X.
 
        PROCEDURE DIVISION.
        Begin.
@@ -64,16 +72,16 @@
                    AT END
                        SET Eof TO TRUE
                    NOT AT END
-                       MOVE SPACES TO OpCode, Operand1, Operand2
+                       MOVE SPACES TO Operation
+                       MOVE SPACES TO HexBytes
+                       MOVE SPACES TO BinBytes
+                       MOVE ZEROS TO WriteFlags
                        PERFORM TokenizeLine
                        IF IsComment NOT = 1
                            DISPLAY OpCode " " Operand1 " " Operand2
-                           PERFORM ConvertOpToHex
-                           WRITE HexOperation
-                           MOVE ZEROS to HexOperation
-                       ELSE
-                           MOVE ZERO TO IsComment
+                           PERFORM ConvertOpToHex THRU WriteBytes
                        END-IF
+                       MOVE ZERO TO IsComment
                        ADD 1 To LineNumber
                END-READ
            END-PERFORM
@@ -83,10 +91,11 @@
       * Write first two bytes for where program should be loaded
       * By default here we load it to address $C000
        WriteHeader.
-           MOVE "00" TO Bytes1
-           MOVE "C0" TO Bytes2
-           MOVE SPACES TO Bytes3
-           WRITE HexOperation.
+           MOVE "00" TO HexBytes1
+           MOVE "C0" TO HexBytes2
+           MOVE SPACE TO HexBytes3
+           MOVE 10 TO WriteFlags
+           PERFORM ConvertHexToBin THRU WriteBytes.
        TokenizeLine.
            MOVE 1 TO LinePointer
            MOVE 0 TO TokenCount
@@ -116,7 +125,9 @@
                            MOVE CurrentToken TO OpCode
                        WHEN 2
                            MOVE CurrentToken TO Operand1
+                           MOVE 10 TO WriteFlags
                        WHEN 3
+                           MOVE 11 TO WriteFlags
                            MOVE CurrentToken TO Operand2
                        WHEN OTHER
                            DISPLAY "LINE " LineNumber ": Too many args"
@@ -125,12 +136,16 @@
                END-IF
            END-PERFORM.
        ConvertOpToHex.
-           MOVE SPACES TO Bytes1, Bytes2, Bytes3.
       *    Evaluate Operand 1:
            IF Operand1 NOT = SPACES
                MOVE Operand1(1:1) TO OperandPrefix
+      *        TODO: BUG!!!!!
+      *        When $D020 parsed, substring cuts off $D
+      *        NOT GOOD!!! BAD VOODOO
       *        Remove '#$' with substring
-               MOVE Operand1(3:) TO Operand1
+      *        QUICK FIX: Getting rid of the $ being expected for now
+      *         MOVE Operand1(3:) TO Operand1
+               MOVE Operand1(2:) TO Operand1
                MOVE FUNCTION LENGTH(FUNCTION TRIM(Operand1 TRAILING))
                  TO LineLength
                EVALUATE OperandPrefix
@@ -138,43 +153,59 @@
                        MOVE 1 TO IsImmediate
                END-EVALUATE
                EVALUATE LineLength
+                   WHEN 2 
+      *                TODO: Zero page logic
+                       MOVE Operand1 TO HexBytes2
                    WHEN 4
       *                Split number into two groups of bytes
       *                and arrange in little-endian form.
-                       MOVE Operand1(1:2) TO Bytes3
-                       MOVE Operand1(3:2) TO Bytes2
-                   WHEN 2 
-      *                TODO: Zero page logic
-                       MOVE Operand1 TO Bytes2
+                       MOVE Operand1(1:2) TO HexBytes3
+                       MOVE Operand1(3:2) TO HexBytes2
+      *                DON"T FORGET THIS IS HERE, lowkey mild voodoo
+                       MOVE 1 TO WriteByte3
                    WHEN OTHER
-                       MOVE Operand1 TO Bytes2
+                       MOVE Operand1 TO HexBytes2
                END-EVALUATE
                MOVE SPACE TO OperandPrefix
            END-IF
       *    Evaluate Operand 2:
       *    If there's a second operand, then swap positions of
-      *    Bytes2 and Bytes3 for Little-Endian representation.
+      *    HexBytes2 and HexBytes3 for Little-Endian representation.
            IF Operand2 NOT = SPACES
                MOVE Operand2(1:1) TO OperandPrefix
-               MOVE Bytes2 TO Bytes3
+               MOVE HexBytes2 TO HexBytes3
                EVALUATE OperandPrefix
                    WHEN "#"
                        MOVE 1 TO IsImmediate
       *                Remove '#' with substring
-                       MOVE Operand2(2:) TO Bytes2
+                       MOVE Operand2(2:) TO HexBytes2
                END-EVALUATE
                MOVE SPACE TO OperandPrefix
            END-IF
       *    Evaluate OpCode
            EVALUATE OpCode
                WHEN "LDA"
-                   MOVE "A9" TO Bytes1
+                   MOVE "A9" TO HexBytes1
                WHEN "STA"
-                   MOVE "8D" TO Bytes1
+                   MOVE "8D" TO HexBytes1
                WHEN "RTS"
-                   MOVE "60" TO Bytes1
+                   MOVE "60" TO HexBytes1
                WHEN OTHER
                    DISPLAY "LINE " LineNumber ": Unkown OpCode"
                    STOP RUN
            END-EVALUATE
            MOVE 0 TO IsImmediate.
+       ConvertHexToBin.
+           MOVE FUNCTION HEX-TO-CHAR(HexBytes1) TO BinBytes1
+           MOVE FUNCTION HEX-TO-CHAR(HexBytes2) TO BinBytes2
+           MOVE FUNCTION HEX-TO-CHAR(HexBytes3) TO BinBytes3.
+       WriteBytes.
+           MOVE BinBytes1 TO OutputByte
+           WRITE OutputByte
+           IF WriteByte2 = 1
+               MOVE BinBytes2 TO OutputByte
+               WRITE OutputByte
+           IF WriteByte3 = 1
+               MOVE BinBytes3 TO OutputByte
+               WRITE OutputByte
+           END-IF.
