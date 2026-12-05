@@ -1,3 +1,5 @@
+      * TODO: Update routine docs for EvaluateOperand1&2, YA DUMB BITCH!
+      *       PEACE OOOOOOOWWWWWWWWWWWWWWWWT!!
        IDENTIFICATION DIVISION.
        PROGRAM-ID. AssemBOL.
        AUTHOR. Ethan Bilbrey.
@@ -29,24 +31,35 @@
       * --- Tokenizer ---
        01  EofFlag              PIC X(1) VALUE 'N'.
            88  Eof                       VALUE 'Y'.
-       01  IsImmediate          PIC 9 VALUE ZERO.
+      *    Immediate conditionals for Operands 1&2
+       01  IsImmediate1         PIC 9 VALUE ZERO.
+       01  IsImmediate2         PIC 9 VALUE ZERO.
        01  IsZeroPage           PIC 9 VALUE ZERO.
        01  IsComment            PIC 9 VALUE ZERO.
+
        01  WriteFlags.
            05  WriteByte2       PIC 9 VALUE ZERO.
            05  WriteByte3       PIC 9 VALUE ZERO.
+
        01  LinePointer          PIC 9(4).
        01  LineLength           PIC 9(3).
        01  LineNumber           PIC 9(10).
+
        01  TokenCount           PIC 9.
-       01  CurrentToken         PIC X(9).
+       01  CurrentToken.
+           05  TokenPrefix1     PIC X.
+           05  TokenPrefix2     PIC X.
+           05  TokenBody        PIC X(9).
        01  ConvertedToken       PIC X(2).
       * Tokenized input line
        01  Operation.
            05  OpCode           PIC X(3).
-           05  Operand1         PIC X(9).
-           05  Operand2         PIC X(9).
-       01  OperandPrefix        PIC X VALUE SPACE.
+           05  Operand1.
+           10  Operand1_Prefix  PIC X(1).
+           10  Operand1_Body    PIC X(9).
+           05  Operand2.
+           10  Operand2_Prefix  PIC X(1).
+           10  Operand2_Body    PIC X(9).
       * Hexadecimal representation of Operation
        01  HexBytes.
            05  HexBytes1        PIC XX.
@@ -72,14 +85,10 @@
                    AT END
                        SET Eof TO TRUE
                    NOT AT END
-                       MOVE SPACES TO Operation
-                       MOVE SPACES TO HexBytes
-                       MOVE SPACES TO BinBytes
-                       MOVE ZEROS TO WriteFlags
                        PERFORM TokenizeLine
                        IF IsComment NOT = 1
                            DISPLAY OpCode " " Operand1 " " Operand2
-                           PERFORM ConvertOpToHex THRU WriteBytes
+                           PERFORM EvaluateOperand1 THRU WriteBytes
                        END-IF
                        MOVE ZERO TO IsComment
                        ADD 1 To LineNumber
@@ -126,7 +135,7 @@
                    STOP RUN
                End-IF
       *        ; is the marker for a comment
-               IF CurrentToken(1:1) = ";"
+               IF TokenPrefix1 = ";"
                    MOVE 1 TO IsComment
                    EXIT PERFORM
                ELSE
@@ -134,6 +143,7 @@
                    EVALUATE TokenCount
                        WHEN 1
                            MOVE CurrentToken TO OpCode
+                           MOVE ZEROS TO WriteFlags
                        WHEN 2
                            MOVE CurrentToken TO Operand1
                            MOVE 10 TO WriteFlags
@@ -146,58 +156,48 @@
                    END-EVALUATE
                END-IF
            END-PERFORM.
-      *====================================================================
-      * ConvertOpToHex                                                       
-      * Desc: Evaluates Operation and converts it to a hexadecimal
-      *       representation. The operands are evaluated first due to
-      *       how many bytes and address is, among other things,
-      *       changes the hex used to represent the 'same' instruction
-      *       e.g. LDA $FF vs LDA $FFFF.
-      * Side-effects: OpCode, Operand1, Operand2,
-      *               HexBytes2, HexBytes3,
-      *               IsImmediate, IsZeroPage
-      *====================================================================
-       ConvertOpToHex.
-      *    Evaluate Operand 1:
+
+       EvaluateOperand1.
            IF Operand1 NOT = SPACES
-               MOVE Operand1(1:1) TO OperandPrefix
-               MOVE Operand1(2:) TO Operand1
-               MOVE FUNCTION LENGTH(FUNCTION TRIM(Operand1 TRAILING))
+               MOVE 
+                 FUNCTION LENGTH(FUNCTION TRIM(Operand1_Body TRAILING))
                  TO LineLength
-               EVALUATE OperandPrefix
+               EVALUATE Operand1_Prefix
                    WHEN "#"
-                       MOVE 1 TO IsImmediate
+                       MOVE 1 TO IsImmediate1
+                       MOVE Operand1(2:) TO Operand1
+                       SUBTRACT 1 FROM LineLength
                END-EVALUATE
                EVALUATE LineLength
                    WHEN 2 
-      *                TODO: Zero page logic
-                       MOVE Operand1 TO HexBytes2
+                       MOVE 1 TO IsZeroPage
+                       MOVE Operand1_Body TO HexBytes2
                    WHEN 4
       *                Split number into two groups of bytes
       *                and arrange in little-endian form.
-                       MOVE Operand1(1:2) TO HexBytes3
-                       MOVE Operand1(3:2) TO HexBytes2
+                       MOVE Operand1_Body(1:2) TO HexBytes3
+                       MOVE Operand1_Body(3:2) TO HexBytes2
       *                DON"T FORGET THIS IS HERE, lowkey mild voodoo
                        MOVE 1 TO WriteByte3
                    WHEN OTHER
-                       MOVE Operand1 TO HexBytes2
+                       MOVE Operand1_Body TO HexBytes2
                END-EVALUATE
-               MOVE SPACE TO OperandPrefix
-           END-IF
+               DISPLAY "Operand1_Body: " Operand1_Body 
+                       "\tLength: " LineLength
+           END-IF.
+       EvaluateOperand2.
       *    If there's a second operand, then swap positions of
       *    HexBytes2 and HexBytes3 for Little-Endian representation.
            IF Operand2 NOT = SPACES
-               MOVE Operand2(1:1) TO OperandPrefix
+               MOVE 1 TO WriteByte3
                MOVE HexBytes2 TO HexBytes3
-               EVALUATE OperandPrefix
+               EVALUATE Operand2_Prefix
                    WHEN "#"
       *				   TODO: Create seperate IsImmediate's for Operands
-                       MOVE 1 TO IsImmediate
-      *                Remove '#' with substring
-                       MOVE Operand2(2:) TO HexBytes2
+                       MOVE 1 TO IsImmediate2
+                       MOVE Operand2(2:) TO Operand2
                END-EVALUATE
-               MOVE SPACE TO OperandPrefix
-           END-IF
+           END-IF.
       *====================================================================
       * EvaluateOpCode
       * Desc: Reads the OpCode in Operation and uses the flags IsImmedi-
@@ -208,7 +208,9 @@
        EvaluateOpCode.
            EVALUATE OpCode
                WHEN "LDA"
-                   MOVE "A9" TO HexBytes1
+                   IF IsImmediate1 = 1
+                       MOVE "A9" TO HexBytes1
+                   END-IF
                WHEN "STA"
                    MOVE "8D" TO HexBytes1
                WHEN "RTS"
@@ -217,7 +219,8 @@
                    DISPLAY "LINE " LineNumber ": Unkown OpCode"
                    STOP RUN
            END-EVALUATE
-           MOVE 0 TO IsImmediate.
+           MOVE 0 TO IsImmediate1.
+           MOVE 0 TO IsImmediate2.
            MOVE 0 TO IsZeroPage.
       *====================================================================
       * ConvertHexToBin                                                       
@@ -246,4 +249,9 @@
            IF WriteByte3 = 1
                MOVE BinBytes3 TO OutputByte
                WRITE OutputByte
-           END-IF.
+           END-IF
+           DISPLAY HexBytes
+           MOVE SPACES TO Operation
+           MOVE SPACES TO HexBytes
+           MOVE SPACES TO BinBytes
+           MOVE ZEROS TO WriteFlags.
