@@ -1,0 +1,29 @@
+; -- Love Program ---
+
+; L
+LDA #$0C
+STA $0400
+
+; O
+LDA #$0F
+STA $0401
+
+; V
+LDA #$16
+STA $0402
+
+; E
+LDA #$05
+STA $0403
+
+; SPACES
+LDA #$20
+STA $0404
+STA $0405
+STA $0406
+STA $0407
+STA $0408
+STA $0409
+STA $040A
+
+RTS

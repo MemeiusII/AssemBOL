@@ -88,7 +88,7 @@
                        SET Eof TO TRUE
                    NOT AT END
                        PERFORM TokenizeLine
-                       IF IsComment NOT = 1
+                       IF IsComment NOT = 1 AND InputLine NOT = SPACES
                            DISPLAY OpCode " " Operand1 " " Operand2
                            PERFORM EvaluateOperand1 THRU WriteBytes
                        END-IF
@@ -132,10 +132,6 @@
                    WITH POINTER LinePointer
                END-UNSTRING
 
-               IF CurrentToken = SPACES
-                   DISPLAY "LINE " LineNumber ": Empty token"
-                   STOP RUN
-               End-IF
       *        ; is the marker for a comment
                IF TokenPrefix1 = ";"
                    MOVE 1 TO IsComment
