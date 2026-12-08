@@ -1,5 +1,4 @@
       * TODO: Update routine docs for EvaluateOperand1&2, YA DUMB BITCH!
-      *       PEACE OOOOOOOWWWWWWWWWWWWWWWWT!!
        IDENTIFICATION DIVISION.
        PROGRAM-ID. AssemBOL.
        AUTHOR. Ethan Bilbrey.
@@ -36,6 +35,10 @@
        01  IsImmediate2         PIC 9 VALUE ZERO.
        01  IsZeroPage           PIC 9 VALUE ZERO.
        01  IsComment            PIC 9 VALUE ZERO.
+       01  IsIndexed.
+           05  IsIndexedBy_X    PIC 9 VALUE ZERO.
+           05  IsIndexedBy_Y    PIC 9 VALUE ZERO.
+       01  IndexRegister        PIC A VALUE SPACE.
 
        01  WriteFlags.
            05  WriteByte2       PIC 9 VALUE ZERO.
@@ -50,7 +53,6 @@
            05  TokenPrefix1     PIC X.
            05  TokenPrefix2     PIC X.
            05  TokenBody        PIC X(9).
-       01  ConvertedToken       PIC X(2).
       * Tokenized input line
        01  Operation.
            05  OpCode           PIC X(3).
@@ -148,7 +150,6 @@
                            MOVE CurrentToken TO Operand1
                            MOVE 10 TO WriteFlags
                        WHEN 3
-                           MOVE 11 TO WriteFlags
                            MOVE CurrentToken TO Operand2
                        WHEN OTHER
                            DISPLAY "LINE " LineNumber ": Too many args"
@@ -170,32 +171,48 @@
                END-EVALUATE
                EVALUATE LineLength
                    WHEN 2 
-                       MOVE 1 TO IsZeroPage
+                       IF IsImmediate1 NOT = 1
+                           MOVE 1 TO IsZeroPage
+                       END-IF
                        MOVE Operand1_Body TO HexBytes2
                    WHEN 4
       *                Split number into two groups of bytes
       *                and arrange in little-endian form.
                        MOVE Operand1_Body(1:2) TO HexBytes3
                        MOVE Operand1_Body(3:2) TO HexBytes2
-      *                DON"T FORGET THIS IS HERE, lowkey mild voodoo
                        MOVE 1 TO WriteByte3
                    WHEN OTHER
                        MOVE Operand1_Body TO HexBytes2
                END-EVALUATE
-               DISPLAY "Operand1_Body: " Operand1_Body 
-                       "\tLength: " LineLength
            END-IF.
+
        EvaluateOperand2.
-      *    If there's a second operand, then swap positions of
-      *    HexBytes2 and HexBytes3 for Little-Endian representation.
            IF Operand2 NOT = SPACES
-               MOVE 1 TO WriteByte3
-               MOVE HexBytes2 TO HexBytes3
-               EVALUATE Operand2_Prefix
-                   WHEN "#"
-      *				   TODO: Create seperate IsImmediate's for Operands
+               EVALUATE TRUE
+      *            Immediate mode case
+                   WHEN Operand2_Prefix = "#"
                        MOVE 1 TO IsImmediate2
                        MOVE Operand2(2:) TO Operand2
+                       MOVE 1 TO WriteByte3
+      *            Indexed mode case
+                   WHEN OTHER
+                       IF Operand2_Prefix IS ALPHABETIC
+                           MOVE Operand2 TO IndexRegister
+                       END-IF
+               END-EVALUATE
+           END-IF.
+
+       EvaluateIndex.
+           IF IndexRegister NOT = SPACE
+               EVALUATE IndexRegister
+                   WHEN "X"
+                       MOVE 1 TO IsIndexedBy_X
+                   WHEN "Y"
+                       MOVE 1 TO IsIndexedBy_Y
+                   WHEN OTHER
+                       DISPLAY "LINE " LineNumber 
+                               ": Unknown index: " IndexRegister
+                       STOP RUN
                END-EVALUATE
            END-IF.
       *====================================================================
@@ -208,8 +225,32 @@
        EvaluateOpCode.
            EVALUATE OpCode
                WHEN "LDA"
+                   IF IsZeroPage = 1
+                       MOVE "A5" TO HexBytes1
+                   END-IF
                    IF IsImmediate1 = 1
                        MOVE "A9" TO HexBytes1
+                   ELSE
+                       IF IsZeroPage = ZERO
+      *                    Absolute mode
+                           MOVE "AD" TO HexBytes1
+                      END-IF
+                   END-IF
+                   IF IsIndexedBy_X = 1
+                       IF IsZeroPage = 1
+                           MOVE "B5" TO HexBytes1
+      *                Absolute mode case
+                       ELSE
+                           MOVE "BD" TO HexBytes1
+                       END-IF
+                   END-IF
+                   IF IsIndexedBy_Y = 1
+                       IF IsZeroPage = 1
+                           MOVE "B4" TO HexBytes1
+      *                Absolute mode case
+                       ELSE
+                           MOVE "BC" TO HexBytes1
+                       END-IF
                    END-IF
                WHEN "STA"
                    MOVE "8D" TO HexBytes1
@@ -219,8 +260,8 @@
                    DISPLAY "LINE " LineNumber ": Unkown OpCode"
                    STOP RUN
            END-EVALUATE
-           MOVE 0 TO IsImmediate1.
-           MOVE 0 TO IsImmediate2.
+           MOVE 0 TO IsImmediate1
+           MOVE 0 TO IsImmediate2
            MOVE 0 TO IsZeroPage.
       *====================================================================
       * ConvertHexToBin                                                       
@@ -251,7 +292,9 @@
                WRITE OutputByte
            END-IF
            DISPLAY HexBytes
+           MOVE SPACE TO IndexRegister
            MOVE SPACES TO Operation
            MOVE SPACES TO HexBytes
            MOVE SPACES TO BinBytes
+           MOVE ZEROS TO IsIndexed
            MOVE ZEROS TO WriteFlags.
