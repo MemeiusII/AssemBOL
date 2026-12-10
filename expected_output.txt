@@ -1,1 +1,50 @@
-00 C0 A9 FF A5 FF BD EE FF B5 FF 8D EE FF 60 20 EE FF
+
+; --- LDA ---
+A9 10
+A9 FF
+A5 10
+A5 FF
+AD 00 10
+AD FF FF
+B5 10
+B5 FF
+BD 00 10
+BD FF FF
+B4 10
+B4 FF
+BC 00 10
+BC FF FF
+
+; --- LDX ---
+A2 10
+A2 FF
+A6 10
+A6 FF
+AE 00 10
+AE FF FF
+B6 10
+B6 FF
+BE 00 10
+BE FF FF
+
+; --- LDY ---
+A0 10
+A0 FF
+A4 10
+A4 FF
+AC 00 10
+AC FF FF
+B4 10
+B4 FF
+BC 00 10
+BC FF FF
+
+; --- STA ---
+8D 00 10
+
+; --- JSR ---
+20 00 10
+
+; --- RTS ---
+60
+

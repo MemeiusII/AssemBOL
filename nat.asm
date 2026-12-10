@@ -12,7 +12,6 @@ JSR $FFD2
 ; -------------------------
 ; TOP TEXT
 ; I REALLY LIKE YOU,
-; Moved 7 columns left
 ; -------------------------
 
 LDA #$09
@@ -154,6 +153,22 @@ STA $05D1
 STA $05D2
 
 ; -------------------------
+; E + N - ROW 12
+; -------------------------
+
+; E
+LDA #$05
+STA $05CB
+
+; Plus sign
+LDA #$2B
+STA $05CC
+
+; N
+LDA #$0E
+STA $05CD
+
+; -------------------------
 ; HEART - ROW 13
 ; -------------------------
 
@@ -234,7 +249,6 @@ STA $06BC
 ; -------------------------
 ; BOTTOM TEXT
 ; OR WHATEVER...
-; Moved 7 columns left
 ; -------------------------
 
 LDA #$0F

@@ -1,14 +1,55 @@
-; -- load A immediate --
+
+; =========================================
+; AssemBOL Test Suite
+; Tests all currently implemented opcodes
+; =========================================
+
+; --- LDA ---
+LDA #$10
 LDA #$FF
-; -- load A zero page --
+LDA $10
 LDA $FF
-; -- load A indexed by X --
-LDA $FFEE X
-; -- load A zero page indexed by X --
+LDA $1000
+LDA $FFFF
+LDA $10 X
 LDA $FF X
-; -- store A --
-STA  $FFEE
-; -- return from subroutine --
+LDA $1000 X
+LDA $FFFF X
+LDA $10 Y
+LDA $FF Y
+LDA $1000 Y
+LDA $FFFF Y
+
+; --- LDX ---
+LDX #$10
+LDX #$FF
+LDX $10
+LDX $FF
+LDX $1000
+LDX $FFFF
+LDX $10 Y
+LDX $FF Y
+LDX $1000 Y
+LDX $FFFF Y
+
+; --- LDY ---
+LDY #$10
+LDY #$FF
+LDY $10
+LDY $FF
+LDY $1000
+LDY $FFFF
+LDY $10 X
+LDY $FF X
+LDY $1000 X
+LDY $FFFF X
+
+; --- STA ---
+STA $1000
+
+; --- JSR ---
+JSR $1000
+
+; --- RTS ---
 RTS
-; -- jump sub routine absolute --
-JSR $FFEE
+

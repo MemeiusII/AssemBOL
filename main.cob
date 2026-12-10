@@ -165,6 +165,10 @@
                        MOVE Operand1(2:) TO Operand1
                        SUBTRACT 1 FROM LineLength
                END-EVALUATE
+               IF Operand1_Prefix NOT = "$"
+                   DISPLAY "LINE: " LineNumber " Missing $"
+                   STOP RUN
+               END-IF
                EVALUATE LineLength
                    WHEN 2 
                        IF IsImmediate1 NOT = 1
@@ -239,6 +243,42 @@
                        MOVE "A5" TO HexBytes1
                    ELSE
                        MOVE "AD" TO HexBytes1
+                   END-IF
+               WHEN "LDX"
+                   IF IsIndexedBy_X = 1
+                       DISPLAY "LINE: " LineNumber "Cannot LDX indexed
+      -                "by X"
+                       STOP RUN
+                   ELSE IF IsIndexedBy_Y = 1
+                       IF IsZeroPage = 1
+                           MOVE "B6" TO HexBytes1
+                       ELSE
+                           MOVE "BE" TO HexBytes1
+                       END-IF
+                   ELSE IF IsImmediate1 = 1
+                       MOVE "A2" TO HexBytes1
+                   ELSE IF IsZeroPage = 1
+                       MOVE "A6" TO HexBytes1
+                   ELSE
+                       MOVE "AE" TO HexBytes1
+                   END-IF
+               WHEN "LDY"
+                   IF IsIndexedBy_X = 1
+                       IF IsZeroPage = 1
+                           MOVE "B1" TO HexBytes1
+                       ELSE
+                           MOVE "BC" TO HexBytes1
+                       END-IF
+                   ELSE IF IsIndexedBy_Y = 1
+                       DISPLAY "LINE: " LineNumber "Cannot LDY indexed
+      -                "by Y"
+                       STOP RUN
+                   ELSE IF IsImmediate1 = 1
+                       MOVE "A0" TO HexBytes1
+                   ELSE IF IsZeroPage = 1
+                       MOVE "A4" TO HexBytes1
+                   ELSE
+                       MOVE "AC" TO HexBytes1
                    END-IF
                WHEN "STA"
                    MOVE "8D" TO HexBytes1
