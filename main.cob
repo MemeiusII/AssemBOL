@@ -221,37 +221,31 @@
        EvaluateOpCode.
            EVALUATE OpCode
                WHEN "LDA"
-                   IF IsZeroPage = 1
-                       MOVE "A5" TO HexBytes1
-                   END-IF
-                   IF IsImmediate1 = 1
-                       MOVE "A9" TO HexBytes1
-                   ELSE
-                       IF IsZeroPage = ZERO
-      *                    Absolute mode
-                           MOVE "AD" TO HexBytes1
-                      END-IF
-                   END-IF
                    IF IsIndexedBy_X = 1
                        IF IsZeroPage = 1
                            MOVE "B5" TO HexBytes1
-      *                Absolute mode case
                        ELSE
                            MOVE "BD" TO HexBytes1
                        END-IF
-                   END-IF
-                   IF IsIndexedBy_Y = 1
+                   ELSE IF IsIndexedBy_Y = 1
                        IF IsZeroPage = 1
                            MOVE "B4" TO HexBytes1
-      *                Absolute mode case
                        ELSE
                            MOVE "BC" TO HexBytes1
                        END-IF
+                   ELSE IF IsImmediate1 = 1
+                       MOVE "A9" TO HexBytes1
+                   ELSE IF IsZeroPage = 1
+                       MOVE "A5" TO HexBytes1
+                   ELSE
+                       MOVE "AD" TO HexBytes1
                    END-IF
                WHEN "STA"
                    MOVE "8D" TO HexBytes1
                WHEN "RTS"
                    MOVE "60" TO HexBytes1
+               WHEN "JSR"
+                   MOVE "20" TO HexBytes1
                WHEN OTHER
                    DISPLAY "LINE " LineNumber ": Unkown OpCode"
                    STOP RUN

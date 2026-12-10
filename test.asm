@@ -1,12 +1,14 @@
 ; -- load A immediate --
-LDA #$02
+LDA #$FF
 ; -- load A zero page --
-LDA $01
+LDA $FF
 ; -- load A indexed by X --
-LDA $0400 X
+LDA $FFEE X
 ; -- load A zero page indexed by X --
-LDA $04 X
+LDA $FF X
 ; -- store A --
-STA  $D020
+STA  $FFEE
 ; -- return from subroutine --
 RTS
+; -- jump sub routine absolute --
+JSR $FFEE
