@@ -31,14 +31,16 @@
        01  EofFlag              PIC X(1) VALUE 'N'.
            88  Eof                       VALUE 'Y'.
       *    Immediate conditionals for Operands 1&2
-       01  IsImmediate1         PIC 9 VALUE ZERO.
-       01  IsImmediate2         PIC 9 VALUE ZERO.
-       01  IsZeroPage           PIC 9 VALUE ZERO.
-       01  IsComment            PIC 9 VALUE ZERO.
+       01  IsImmediate1         PIC 9  VALUE ZERO.
+       01  IsImmediate2         PIC 9  VALUE ZERO.
+       01  IsLiteral            PIC 9  VALUE ZERO.
+       01  IsZeroPage           PIC 9  VALUE ZERO.
+       01  IsComment            PIC 9  VALUE ZERO.
        01  IsIndexed.
-           05  IsIndexedBy_X    PIC 9 VALUE ZERO.
-           05  IsIndexedBy_Y    PIC 9 VALUE ZERO.
-       01  IndexRegister        PIC A VALUE SPACE.
+           05  IsIndexedBy_X    PIC 9  VALUE ZERO.
+           05  IsIndexedBy_Y    PIC 9  VALUE ZERO.
+       01  IndexRegister        PIC A  VALUE SPACE.
+       01  LiteralValue         PIC 99 VALUE ZEROS COMP-5.
 
        01  WriteFlags.
            05  WriteByte2       PIC 9 VALUE ZERO.
@@ -164,17 +166,39 @@
                        MOVE 1 TO IsImmediate1
                        MOVE Operand1(2:) TO Operand1
                        SUBTRACT 1 FROM LineLength
+                    WHEN "'"
+                       MOVE 1 TO IsLiteral
+                       IF Operand1(3:1) NOT = "'"
+                           DISPLAY "LINE: " LineNumber ": Literal not cl
+      -                    "osed"
+                           STOP RUN
+                       ELSE IF Operand1(2:1) IS NOT ALPHABETIC
+                           DISPLAY "LINE: " LineNumber ": Literal must b
+      -                    "e alphabetic."
+                           STOP RUN
+                       END-IF
+
                END-EVALUATE
-               IF Operand1_Prefix NOT = "$"
+               IF IsLiteral NOT = 1 AND Operand1_Prefix NOT = "$" 
                    DISPLAY "LINE: " LineNumber " Missing $"
                    STOP RUN
                END-IF
                EVALUATE LineLength
                    WHEN 2 
-                       IF IsImmediate1 NOT = 1
+                       IF IsImmediate1 NOT = 1 AND IsLiteral NOT = 1
                            MOVE 1 TO IsZeroPage
+                       ELSE IF IsLiteral = 1
+      *                    Convert char to decimal, then finally to hex
+      *                    Thank you GnuCOBOL for this voodoo
+                           COMPUTE LiteralValue =
+                               FUNCTION ORD(Operand1_Body(1:1))
+                               - FUNCTION ORD("A") + 1
+                           END-IF
+                           MOVE FUNCTION HEX-OF(LiteralValue)
+                               TO HexBytes2
+                       ELSE
+                           MOVE Operand1_Body TO HexBytes2
                        END-IF
-                       MOVE Operand1_Body TO HexBytes2
                    WHEN 4
       *                Split number into two groups of bytes
       *                and arrange in little-endian form.
@@ -292,6 +316,7 @@
            END-EVALUATE
            MOVE 0 TO IsImmediate1
            MOVE 0 TO IsImmediate2
+           MOVE 0 TO IsLiteral
            MOVE 0 TO IsZeroPage.
       *====================================================================
       * ConvertHexToBin                                                       
