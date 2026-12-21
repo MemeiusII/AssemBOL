@@ -1,4 +1,4 @@
-      * TODO: Update routine docs for EvaluateOperand1&2, YA DUMB BITCH!
+      * TODO: Update routine docs for EvaluateOperand1&2
        IDENTIFICATION DIVISION.
        PROGRAM-ID. AssemBOL.
        AUTHOR. Ethan Bilbrey.
@@ -138,6 +138,8 @@
                IF TokenPrefix1 = ";"
                    MOVE 1 TO IsComment
                    EXIT PERFORM
+               ELSE IF CurrentToken = SPACE 
+                   EXIT PERFORM
                ELSE
                    ADD 1 TO TokenCount
                    EVALUATE TokenCount
@@ -177,7 +179,12 @@
       -                    "e alphabetic."
                            STOP RUN
                        END-IF
-
+      *                This is to get rid of the comma as well as the
+      *                ending apostraphe. voodoo...
+                       MOVE Operand1(1:2) TO Operand1
+                       IF LineLength = 3
+                           SUBTRACT 1 FROM LineLength
+                       END-IF
                END-EVALUATE
                IF IsLiteral NOT = 1 AND Operand1_Prefix NOT = "$" 
                    DISPLAY "LINE: " LineNumber " Missing $"
@@ -193,9 +200,9 @@
                            COMPUTE LiteralValue =
                                FUNCTION ORD(Operand1_Body(1:1))
                                - FUNCTION ORD("A") + 1
-                           END-IF
                            MOVE FUNCTION HEX-OF(LiteralValue)
                                TO HexBytes2
+                           DISPLAY "Literal: " LiteralValue
                        ELSE
                            MOVE Operand1_Body TO HexBytes2
                        END-IF
