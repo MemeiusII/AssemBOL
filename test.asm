@@ -4,6 +4,8 @@
 ; Tests all currently implemented opcodes
 ; =========================================
 
+.orig 00 C0
+
 ; --- LDA ---
 LDA #$10
 LDA #$FF

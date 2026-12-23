@@ -1,4 +1,4 @@
 a.prg
 asmbol
 .DS_STORE
-*.asm
+#*.asm

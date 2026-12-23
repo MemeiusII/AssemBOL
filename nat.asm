@@ -14,22 +14,22 @@ JSR $FFD2
 ; I REALLY LIKE YOU,
 ; -------------------------
 
-LDA #$09
+LDA 'I'
 STA $0484
 
 LDA #$20
 STA $0485
 
-LDA #$12
+LDA 'R'
 STA $0486
-LDA #$05
+LDA 'E'
 STA $0487
-LDA #$01
+LDA 'A'
 STA $0488
-LDA #$0C
+LDA 'L'
 STA $0489
 STA $048A
-LDA #$19
+LDA 'Y'
 STA $048B
 
 LDA #$20

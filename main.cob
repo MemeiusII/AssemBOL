@@ -1,4 +1,3 @@
-      * TODO: Update routine docs for EvaluateOperand1&2
        IDENTIFICATION DIVISION.
        PROGRAM-ID. AssemBOL.
        AUTHOR. Ethan Bilbrey.
@@ -27,15 +26,17 @@
       * --- Output File ---
        01  OutputFileName       PIC X(100) VALUE "a.prg".
        01  OutputFileStatus     PIC XX.
+       01  IsHeaderWritten      PIC 9      VALUE ZERO.
       * --- Tokenizer ---
-       01  EofFlag              PIC X(1) VALUE 'N'.
-           88  Eof                       VALUE 'Y'.
+       01  EofFlag              PIC X(1)   VALUE 'N'.
+           88  Eof                         VALUE 'Y'.
       *    Immediate conditionals for Operands 1&2
        01  IsImmediate1         PIC 9  VALUE ZERO.
        01  IsImmediate2         PIC 9  VALUE ZERO.
        01  IsLiteral            PIC 9  VALUE ZERO.
        01  IsZeroPage           PIC 9  VALUE ZERO.
        01  IsComment            PIC 9  VALUE ZERO.
+       01  IsDirective          PIC 9  VALUE ZERO.
        01  IsIndexed.
            05  IsIndexedBy_X    PIC 9  VALUE ZERO.
            05  IsIndexedBy_Y    PIC 9  VALUE ZERO.
@@ -50,6 +51,10 @@
        01  LineLength           PIC 9(3).
        01  LineNumber           PIC 9(10).
 
+       01  Origin.
+           05  Origin_High      PIC X(2).
+           05  Origin_Low       PIC X(2).
+
        01  TokenCount           PIC 9.
        01  CurrentToken.
            05  TokenPrefix1     PIC X.
@@ -57,7 +62,7 @@
            05  TokenBody        PIC X(9).
       * Tokenized input line
        01  Operation.
-           05  OpCode           PIC X(3).
+           05  OpCode           PIC X(9).
            05  Operand1.
            10  Operand1_Prefix  PIC X(1).
            10  Operand1_Body    PIC X(9).
@@ -74,6 +79,7 @@
            05  BinBytes1        PIC X.
            05  BinBytes2        PIC X.
            05  BinBytes3        PIC X.
+       01  BytesWritten         PIC 9(38) VALUE 0.
       *********************************************************************
        PROCEDURE DIVISION.
        Begin.
@@ -82,22 +88,33 @@
            OPEN OUTPUT OutputFile.
            MOVE 1 TO LineNumber.
            
-           PERFORM WriteHeader.
-
            PERFORM UNTIL Eof
                READ InputFile
                    AT END
                        SET Eof TO TRUE
                    NOT AT END
                        PERFORM TokenizeLine
-                       IF IsComment NOT = 1 AND InputLine NOT = SPACES
-                           DISPLAY OpCode " " Operand1 " " Operand2
+                       DISPLAY Operation
+
+                       IF IsComment NOT = 1 
+                        AND IsDirective  NOT = 1
+                        AND InputLine    NOT = SPACES
                            PERFORM EvaluateOperand1 THRU WriteBytes
+                       ELSE IF IsDirective = 1
+                           PERFORM HandleDirective
+                       ELSE
+                           MOVE ZERO TO IsComment
                        END-IF
-                       MOVE ZERO TO IsComment
                        ADD 1 To LineNumber
                END-READ
            END-PERFORM
+
+           DISPLAY "Bytes written: " BytesWritten
+           IF IsHeaderWritten NOT = 1
+               DISPLAY "Try adding '.orig C0 00' at the top of your fi
+      -    "le."
+           END-IF
+
            CLOSE InputFile
            CLOSE OutputFile
            STOP RUN.
@@ -108,11 +125,30 @@
       * Side-effects: None
       *====================================================================
        WriteHeader.
-           MOVE "00" TO HexBytes1
-           MOVE "C0" TO HexBytes2
-           MOVE SPACE TO HexBytes3
+      *    Little endian
+           MOVE Operand2 TO HexBytes1
+           MOVE Operand1 TO HexBytes2
            MOVE 10 TO WriteFlags
-           PERFORM ConvertHexToBin THRU WriteBytes.
+           IF IsHeaderWritten NOT = 1
+               MOVE 1 TO IsHeaderWritten
+               PERFORM ConvertHexToBin THRU WriteBytes
+           END-IF.
+           
+      *    TODO
+      *====================================================================
+      * HandleDirective                                                       
+      * Desc: 
+      * Side-effects: 
+      *              
+      *====================================================================
+       HandleDirective.
+           EVALUATE OpCode
+               WHEN ".orig"
+                   PERFORM WriteHeader
+               WHEN OTHER
+                   DISPLAY "Directive not implemented: " OpCode
+           END-EVALUATE
+           MOVE ZERO TO IsDirective.
       *====================================================================
       * TokenizeLine                                                       
       * Desc: Parses Single line of text from input file.
@@ -144,6 +180,9 @@
                    ADD 1 TO TokenCount
                    EVALUATE TokenCount
                        WHEN 1
+                           IF TokenPrefix1 = "."
+                               MOVE 1 TO IsDirective
+                           END-IF
                            MOVE CurrentToken TO OpCode
                            MOVE ZEROS TO WriteFlags
                        WHEN 2
@@ -194,6 +233,8 @@
                    WHEN 2 
                        IF IsImmediate1 NOT = 1 AND IsLiteral NOT = 1
                            MOVE 1 TO IsZeroPage
+                           MOVE Operand1_Body TO HexBytes2
+                           MOVE 10 TO WriteFlags
                        ELSE IF IsLiteral = 1
       *                    Convert char to decimal, then finally to hex
       *                    Thank you GnuCOBOL for this voodoo
@@ -202,7 +243,6 @@
                                - FUNCTION ORD("A") + 1
                            MOVE FUNCTION HEX-OF(LiteralValue)
                                TO HexBytes2
-                           DISPLAY "Literal: " LiteralValue
                        ELSE
                            MOVE Operand1_Body TO HexBytes2
                        END-IF
@@ -344,19 +384,25 @@
       * Side-effects: BinBytes1, BinBytes2, BinBytes3
       *====================================================================
        WriteBytes.
-           MOVE BinBytes1 TO OutputByte
-           WRITE OutputByte
-           IF WriteByte2 = 1
-               MOVE BinBytes2 TO OutputByte
+           IF IsHeaderWritten = 1
+               MOVE BinBytes1 TO OutputByte
                WRITE OutputByte
-           IF WriteByte3 = 1
-               MOVE BinBytes3 TO OutputByte
-               WRITE OutputByte
-           END-IF
-           DISPLAY HexBytes
-           MOVE SPACE TO IndexRegister
-           MOVE SPACES TO Operation
-           MOVE SPACES TO HexBytes
-           MOVE SPACES TO BinBytes
-           MOVE ZEROS TO IsIndexed
-           MOVE ZEROS TO WriteFlags.
+               ADD 1 TO BytesWritten
+               IF WriteByte2 = 1
+                   MOVE BinBytes2 TO OutputByte
+                   WRITE OutputByte
+                   ADD 1 TO BytesWritten
+               IF WriteByte3 = 1
+                   MOVE BinBytes3 TO OutputByte
+                   WRITE OutputByte
+                   ADD 1 TO BytesWritten
+               END-IF
+               MOVE SPACE TO IndexRegister
+               MOVE SPACES TO Operation
+               MOVE SPACES TO HexBytes
+               MOVE SPACES TO BinBytes
+               MOVE ZEROS TO IsIndexed
+               MOVE ZEROS TO WriteFlags
+           ELSE
+               DISPLAY "Header must be written"
+           END-IF.
