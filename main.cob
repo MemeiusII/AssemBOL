@@ -37,11 +37,13 @@
        01  IsZeroPage           PIC 9  VALUE ZERO.
        01  IsComment            PIC 9  VALUE ZERO.
        01  IsDirective          PIC 9  VALUE ZERO.
+       01  IsLabel              PIC 9  VALUE ZERO.
        01  IsIndexed.
            05  IsIndexedBy_X    PIC 9  VALUE ZERO.
            05  IsIndexedBy_Y    PIC 9  VALUE ZERO.
        01  IndexRegister        PIC A  VALUE SPACE.
        01  LiteralValue         PIC 99 VALUE ZEROS COMP-5.
+       01  CurrentLabel         PIC X(9).
 
        01  WriteFlags.
            05  WriteByte2       PIC 9 VALUE ZERO.
@@ -49,11 +51,12 @@
 
        01  LinePointer          PIC 9(4).
        01  LineLength           PIC 9(3).
-       01  LineNumber           PIC 9(10).
+       01  LineNumber           PIC 9(10) VALUE ZERO COMP-5.
 
-       01  Origin.
-           05  Origin_High      PIC X(2).
-           05  Origin_Low       PIC X(2).
+      * Numeric byte values (for calculation)
+       01  OriginHighValue      PIC 9(3) COMP-5.
+       01  OriginLowValue       PIC 9(3) COMP-5.
+       01  OriginAddress        PIC 9(9) COMP-5.
 
        01  TokenCount           PIC 9.
        01  CurrentToken.
@@ -94,14 +97,17 @@
                        SET Eof TO TRUE
                    NOT AT END
                        PERFORM TokenizeLine
-                       DISPLAY Operation
 
-                       IF IsComment NOT = 1 
+                       IF IsComment      NOT = 1 
                         AND IsDirective  NOT = 1
+                        AND IsLabel      NOT = 1
                         AND InputLine    NOT = SPACES
                            PERFORM EvaluateOperand1 THRU WriteBytes
                        ELSE IF IsDirective = 1
                            PERFORM HandleDirective
+                       ELSE IF IsLabel = 1
+                           MOVE OpCode TO CurrentLabel
+                           DISPLAY CurrentLabel
                        ELSE
                            MOVE ZERO TO IsComment
                        END-IF
@@ -125,13 +131,24 @@
       * Side-effects: None
       *====================================================================
        WriteHeader.
-      *    Little endian
-           MOVE Operand2 TO HexBytes1
-           MOVE Operand1 TO HexBytes2
-           MOVE 10 TO WriteFlags
            IF IsHeaderWritten NOT = 1
                MOVE 1 TO IsHeaderWritten
-               PERFORM ConvertHexToBin THRU WriteBytes
+      *    Little endian
+               MOVE Operand1 TO HexBytes2
+               MOVE Operand2 TO HexBytes1
+               MOVE 10 TO WriteFlags
+               PERFORM ConvertHexToBin
+      * Calculate and populate origin address
+               COMPUTE OriginHighValue =
+                   FUNCTION ORD(BinBytes2) - 1
+               COMPUTE OriginLowValue =
+                   FUNCTION ORD(BinBytes1) - 1
+               COMPUTE OriginAddress = 
+                   (OriginHighValue * 256) + OriginLowValue
+               PERFORM WriteBytes
+           ELSE
+               DISPLAY "LINE: " LineNumber "origin already defined"
+               STOP RUN
            END-IF.
            
       *    TODO
@@ -180,11 +197,13 @@
                    ADD 1 TO TokenCount
                    EVALUATE TokenCount
                        WHEN 1
-                           IF TokenPrefix1 = "."
-                               MOVE 1 TO IsDirective
-                           END-IF
                            MOVE CurrentToken TO OpCode
                            MOVE ZEROS TO WriteFlags
+                           IF TokenPrefix1 = "."
+                               MOVE 1 TO IsDirective
+                           ELSE IF TokenPrefix1 = "@"
+                               MOVE 1 TO IsLabel
+                           END-IF
                        WHEN 2
                            MOVE CurrentToken TO Operand1
                            MOVE 10 TO WriteFlags
