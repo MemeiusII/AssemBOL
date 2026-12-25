@@ -24,12 +24,33 @@
        01  InputFileName        PIC X(100).
        01  InputFileStatus      PIC XX.
       * --- Output File ---
-       01  OutputFileName       PIC X(100) VALUE "a.prg".
+       01  OutputFileName       PIC X(100)  VALUE "a.prg".
        01  OutputFileStatus     PIC XX.
-       01  IsHeaderWritten      PIC 9      VALUE ZERO.
+       01  IsHeaderWritten      PIC 9       VALUE ZERO.
+      * --- System Variables ---
+       01  TimeProfile.
+           05  StartTime.
+           10  StartTime_HH     PIC 99      VALUE ZEROS.
+           10  StartTime_MM     PIC 99      VALUE ZEROS.
+           10  StartTime_SS     PIC 99      VALUE ZEROS.
+           10  StartTime_ds     PIC 99      VALUE ZEROS.
+           05  StartTime_Total  PIC 9(8)    VALUE ZEROS.
+           05  FinishTime.
+           10  FinishTime_HH    PIC 99      VALUE ZEROS.
+           10  FinishTime_MM    PIC 99      VALUE ZEROS.
+           10  FinishTime_SS    PIC 99      VALUE ZEROS.
+           10  FinishTime_ds    PIC 99      VALUE ZEROS.
+           05  FinishTime_Total PIC 9(8)    VALUE ZEROS.
+           05  ResultTime.
+           10  ResultTime_HH    PIC 99      VALUE ZEROS.
+           10  ResultTime_MM    PIC 99      VALUE ZEROS.
+           10  ResultTime_SS    PIC 99      VALUE ZEROS.
+           10  ResultTime_ds    PIC 99      VALUE ZEROS.
+           10  ResultTime_Diff  PIC 9(8)    VALUE ZEROS.
+           10  ResultTime_Whole PIC 9(6)    VALUE ZEROS.
       * --- Tokenizer ---
-       01  EofFlag              PIC X(1)   VALUE 'N'.
-           88  Eof                         VALUE 'Y'.
+       01  EofFlag              PIC X(1)    VALUE 'N'.
+           88  Eof                          VALUE 'Y'.
       *    Immediate conditionals for Operands 1&2
        01  IsImmediate1         PIC 9  VALUE ZERO.
        01  IsImmediate2         PIC 9  VALUE ZERO.
@@ -86,6 +107,7 @@
       *********************************************************************
        PROCEDURE DIVISION.
        Begin.
+           ACCEPT StartTime     FROM TIME
            ACCEPT InputFileName FROM COMMAND-LINE.
            OPEN INPUT InputFile
            OPEN OUTPUT OutputFile.
@@ -95,6 +117,10 @@
                READ InputFile
                    AT END
                        SET Eof TO TRUE
+                       IF IsHeaderWritten NOT = 1
+                           DISPLAY "Try adding '.orig C0 00' at the top 
+      -    "of your file."
+                       END-IF
                    NOT AT END
                        PERFORM TokenizeLine
 
@@ -103,6 +129,7 @@
                         AND IsLabel      NOT = 1
                         AND InputLine    NOT = SPACES
                            PERFORM EvaluateOperand1 THRU WriteBytes
+                           ADD 1 TO LineNumber
                        ELSE IF IsDirective = 1
                            PERFORM HandleDirective
                        ELSE IF IsLabel = 1
@@ -111,18 +138,44 @@
                        ELSE
                            MOVE ZERO TO IsComment
                        END-IF
-                       ADD 1 To LineNumber
                END-READ
            END-PERFORM
 
            DISPLAY "Bytes written: " BytesWritten
-           IF IsHeaderWritten NOT = 1
-               DISPLAY "Try adding '.orig C0 00' at the top of your fi
-      -    "le."
-           END-IF
 
            CLOSE InputFile
            CLOSE OutputFile
+           ACCEPT FinishTime   FROM TIME
+
+           COMPUTE StartTime_Total = (StartTime_HH * 360000)
+                                   + (StartTime_MM * 6000)
+                                   + (StartTime_SS * 100)
+                                   +  StartTime_ds
+           COMPUTE FinishTime_Total= (FinishTime_HH * 360000)
+                                   + (FinishTime_MM * 6000)
+                                   + (FinishTime_SS * 100)
+                                   +  FinishTime_ds
+      *    Handle midnight rollover
+           IF FinishTime_Total < StartTime_Total
+               ADD 8640000 TO FinishTime_Total
+           END-IF
+      *    Get total run time
+           SUBTRACT StartTime_Total FROM FinishTime_Total
+               GIVING ResultTime_Diff
+      *    Unpack time
+           DIVIDE ResultTime_Diff BY 100 GIVING ResultTime_Whole
+                                      REMAINDER ResultTime_ds
+           DIVIDE ResultTime_Whole BY 3600 GIVING ResultTime_HH
+                                        REMAINDER ResultTime_Whole
+           DIVIDE ResultTime_Whole BY 60   GIVING ResultTime_MM
+                                        REMAINDER ResultTime_SS
+
+           DISPLAY "AssemBOL'd in "
+                   ResultTime_HH "H "
+                   ResultTime_MM "m "
+                   ResultTime_SS "s "
+                   ResultTime_ds "ds"
+
            STOP RUN.
       *====================================================================
       * WriteHeader                                                       
@@ -236,12 +289,6 @@
                            DISPLAY "LINE: " LineNumber ": Literal must b
       -                    "e alphabetic."
                            STOP RUN
-                       END-IF
-      *                This is to get rid of the comma as well as the
-      *                ending apostraphe. voodoo...
-                       MOVE Operand1(1:2) TO Operand1
-                       IF LineLength = 3
-                           SUBTRACT 1 FROM LineLength
                        END-IF
                END-EVALUATE
                IF IsLiteral NOT = 1 AND Operand1_Prefix NOT = "$" 
@@ -422,6 +469,8 @@
                MOVE SPACES TO BinBytes
                MOVE ZEROS TO IsIndexed
                MOVE ZEROS TO WriteFlags
-           ELSE
-               DISPLAY "Header must be written"
+           ELSE IF IsHeaderWritten NOT = 1
+            AND IsComment NOT = 1
+               DISPLAY "LINE: "LineNumber "Header must be written."
+               STOP RUN
            END-IF.

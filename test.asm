@@ -21,6 +21,9 @@ LDA $10 Y
 LDA $FF Y
 LDA $1000 Y
 LDA $FFFF Y
+LDA 'A'
+LDA 'B' X
+LDA 'A' Y
 
 ; --- LDX ---
 LDX #$10
@@ -33,6 +36,9 @@ LDX $10 Y
 LDX $FF Y
 LDX $1000 Y
 LDX $FFFF Y
+LDX 'A'
+LDX 'B' Y
+
 
 ; --- LDY ---
 LDY #$10
@@ -45,6 +51,8 @@ LDY $10 X
 LDY $FF X
 LDY $1000 X
 LDY $FFFF X
+LDY 'A'
+LDY 'B' X
 
 ; --- STA ---
 STA $1000
