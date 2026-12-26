@@ -298,7 +298,9 @@
                EVALUATE LineLength
                    WHEN 2 
                        IF IsImmediate1 NOT = 1 AND IsLiteral NOT = 1
-                           MOVE 1 TO IsZeroPage
+                           IF Operand2 NOT = SPACES
+                               MOVE 1 TO IsZeroPage
+                           END-IF
                            MOVE Operand1_Body TO HexBytes2
                            MOVE 10 TO WriteFlags
                        ELSE IF IsLiteral = 1
@@ -333,8 +335,15 @@
                        MOVE 1 TO WriteByte3
       *            Indexed mode case
                    WHEN OTHER
-                       IF Operand2_Prefix IS ALPHABETIC
+                       IF Operand2_Prefix = "X"
+                       OR Operand2_Prefix = "Y"
                            MOVE Operand2 TO IndexRegister
+                       ELSE
+      *                    Address is absolute so arrange in
+      *                    bytes little-endian
+                       MOVE Operand2 TO HexBytes2
+                       MOVE Operand1_Body TO HexBytes3
+                       MOVE 1 TO WriteByte3
                        END-IF
                END-EVALUATE
            END-IF.
@@ -375,6 +384,7 @@
                            MOVE "BC" TO HexBytes1
                        END-IF
                    ELSE IF IsImmediate1 = 1
+                    OR IsLiteral = 1
                        MOVE "A9" TO HexBytes1
                    ELSE IF IsZeroPage = 1
                        MOVE "A5" TO HexBytes1
@@ -393,6 +403,7 @@
                            MOVE "BE" TO HexBytes1
                        END-IF
                    ELSE IF IsImmediate1 = 1
+                    OR IsLiteral = 1
                        MOVE "A2" TO HexBytes1
                    ELSE IF IsZeroPage = 1
                        MOVE "A6" TO HexBytes1
@@ -411,6 +422,7 @@
       -                "by Y"
                        STOP RUN
                    ELSE IF IsImmediate1 = 1
+                    OR IsLiteral = 1
                        MOVE "A0" TO HexBytes1
                    ELSE IF IsZeroPage = 1
                        MOVE "A4" TO HexBytes1

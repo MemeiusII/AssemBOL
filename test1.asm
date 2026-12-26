@@ -1,2 +1,4 @@
 .orig C0 00
-STA $FF
+
+LDA $11 FF
+

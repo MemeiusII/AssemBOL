@@ -5,6 +5,8 @@
 ; Clear screen: CHROUT ($FFD2)
 ; --------------------------------
 
+.orig C0 00
+
 ; Clear screen
 LDA #$93
 JSR $FFD2
@@ -35,23 +37,23 @@ STA $048B
 LDA #$20
 STA $048C
 
-LDA #$0C
+LDA 'L'
 STA $048D
-LDA #$09
+LDA 'I'
 STA $048E
-LDA #$0B
+LDA 'K'
 STA $048F
-LDA #$05
+LDA 'E'
 STA $0490
 
 LDA #$20
 STA $0491
 
-LDA #$19
+LDA 'Y'
 STA $0492
-LDA #$0F
+LDA 'O'
 STA $0493
-LDA #$15
+LDA 'U'
 STA $0494
 LDA #$2C
 STA $0495
@@ -156,16 +158,14 @@ STA $05D2
 ; E + N - ROW 12
 ; -------------------------
 
-; E
-LDA #$05
+LDA 'E'
 STA $05CB
 
 ; Plus sign
 LDA #$2B
 STA $05CC
 
-; N
-LDA #$0E
+LDA 'N'
 STA $05CD
 
 ; -------------------------
@@ -251,37 +251,37 @@ STA $06BC
 ; OR WHATEVER...
 ; -------------------------
 
-LDA #$0F
+LDA 'O'
 STA $0705
 
-LDA #$12
+LDA 'R'
 STA $0706
 
 LDA #$20
 STA $0707
 
-LDA #$17
+LDA 'W'
 STA $0708
 
-LDA #$08
+LDA 'H'
 STA $0709
 
-LDA #$01
+LDA 'A'
 STA $070A
 
-LDA #$14
+LDA 'T'
 STA $070B
 
-LDA #$05
+LDA 'E'
 STA $070C
 
-LDA #$16
+LDA 'V'
 STA $070D
 
-LDA #$05
+LDA 'E'
 STA $070E
 
-LDA #$12
+LDA 'R'
 STA $070F
 
 LDA #$2E
