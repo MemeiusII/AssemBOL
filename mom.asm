@@ -5,7 +5,7 @@
 ; Clear screen: CHROUT ($FFD2)
 ; --------------------------------
 
-.orig C0 00
+.orig $C0 00
 
 ; Clear screen
 LDA #$93

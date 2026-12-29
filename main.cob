@@ -186,11 +186,21 @@
        WriteHeader.
            IF IsHeaderWritten NOT = 1
                MOVE 1 TO IsHeaderWritten
-      *    Little endian
-               MOVE Operand1 TO HexBytes2
-               MOVE Operand2 TO HexBytes1
-               MOVE 10 TO WriteFlags
+
+               PERFORM EvaluateOperand1 
+               PERFORM EvaluateOperand2
+      *        OpCode doesn't get populated during eval, so shift over
+      *        operands to be written properly.
+      *        TODO: Maybe update write bytes to include a write
+      *        byte flag for the first position HexBytes1 to avoid this
+      *        shift
+               MOVE HexBytes2 TO HexBytes1
+               MOVE HexBytes3 TO HexBytes2
+               MOVE SPACES    TO HexBytes3
+               MOVE 10        TO WriteFlags
+
                PERFORM ConvertHexToBin
+
       * Calculate and populate origin address
                COMPUTE OriginHighValue =
                    FUNCTION ORD(BinBytes2) - 1
